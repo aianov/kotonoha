@@ -8,7 +8,7 @@ struct MainTabs: View {
     @Namespace private var chipSpace
 
     private var tabs: [MainTab] {
-        studyLanguage == "ja" ? [.words, .learn, .practice, .notes, .profile] : [.words, .notes]
+        studyLanguage == "ja" ? [.words, .learn, .practice, .notes, .profile] : [.words, .learn, .practice, .notes]
     }
 
     private func title(_ tab: MainTab) -> String {
@@ -37,10 +37,19 @@ struct MainTabs: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(Color.black.ignoresSafeArea())
+        .onAppear { syncScripts() }
         .onChange(of: studyLanguage) { _, _ in
             MojiWordSpeech.shared.language = StudyLanguages.selected
+            syncScripts()
             Task { await MojiEngineRuntime.shared.reloadAll() }
         }
+    }
+
+    /// Lessons and the alphabet open on a script of the language being studied.
+    private func syncScripts() {
+        let visible = MojiScript.visible
+        if !visible.contains(LearnServicesStore.shared.activeScript) { LearnInteractionsStore.shared.selectScript(visible[0]) }
+        if !visible.contains(AlphabetServicesStore.shared.activeScript) { AlphabetInteractionsStore.shared.selectScript(visible[0]) }
     }
 
     private func chips(_ current: MainTab) -> some View {

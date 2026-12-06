@@ -24,6 +24,7 @@ enum MojiLearnGrading {
     }
 
     static func spellings(of character: MojiCharacter, allowsOtherReadings: Bool = false) -> [String] {
+        if character.script.isForeign { return Array(MojiAnswerChecker.foreignAnswers(for: character)) }
         var result: [String] = []
         func add(_ spelling: String) {
             guard !spelling.isEmpty, !result.contains(spelling) else { return }
@@ -81,6 +82,11 @@ enum MojiLearnGrading {
         characters: [MojiCharacter],
         allowsOtherReadings: Bool = false
     ) -> Bool {
+        if !characters.isEmpty, characters.allSatisfy({ $0.script.isForeign }) {
+            let typed = MojiAnswerChecker.fold(typed)
+            if characters.count == 1 { return MojiAnswerChecker.foreignAnswers(for: characters[0]).contains(typed) }
+            return typed == characters.map { MojiAnswerChecker.fold($0.romaji) }.joined()
+        }
         let text = Array(normalizedRomaji(typed))
         guard !text.isEmpty, !characters.isEmpty else { return false }
 

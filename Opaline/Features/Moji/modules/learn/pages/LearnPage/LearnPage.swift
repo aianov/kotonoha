@@ -7,9 +7,9 @@ struct LearnPage: View {
     private var interactions: LearnInteractionsStore { .shared }
     private var searchInteractions: SearchInteractionsStore { .shared }
 
-    private static let tabs = MojiScript.allCases.map {
+    private static var tabs: [TabHeaderConfig<MojiScript>] { MojiScript.visible.map {
         TabHeaderConfig(id: $0, text: $0.title)
-    }
+    } }
 
     var body: some View {
         let selection = Binding(
@@ -45,7 +45,7 @@ struct LearnPage: View {
                 .padding(.horizontal, 16)
 
                 AnimatedTabsPager(
-                    ids: MojiScript.allCases,
+                    ids: MojiScript.visible,
                     selection: selection,
                     liveState: liveTabs
                 ) { script in

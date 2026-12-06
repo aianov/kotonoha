@@ -4,6 +4,32 @@ enum MojiScript: String, CaseIterable, Identifiable, Sendable {
     case hiragana
     case katakana
     case kanji
+    case hangul
+    case latin
+    case ipa
+
+    /// Scripts of the study language picked in Kotonoha: kana and kanji for Japanese, Hangul for Korean,
+    /// letters and transcription sounds for English.
+    static var visible: [MojiScript] {
+        switch MojiStudyScope.languageID {
+        case "ko": [.hangul]
+        case "en": [.latin, .ipa]
+        default: [.hiragana, .katakana, .kanji]
+        }
+    }
+
+    /// Scripts of the other study languages: answers are their romanization or Russian, not kana romaji.
+    var isForeign: Bool {
+        self == .hangul || self == .latin || self == .ipa
+    }
+
+    var language: any StudyLanguage {
+        switch self {
+        case .hangul: KoreanLanguage()
+        case .latin, .ipa: EnglishLanguage()
+        default: JapaneseLanguage()
+        }
+    }
 
     var id: String { rawValue }
 
@@ -22,6 +48,9 @@ enum MojiScript: String, CaseIterable, Identifiable, Sendable {
         case .hiragana: String(localized: "Hiragana")
         case .katakana: String(localized: "Katakana")
         case .kanji: String(localized: "Kanji")
+        case .hangul: "Хангыль"
+        case .latin: "Буквы"
+        case .ipa: "Звуки"
         }
     }
 
@@ -30,6 +59,9 @@ enum MojiScript: String, CaseIterable, Identifiable, Sendable {
         case .hiragana: "あ"
         case .katakana: "ア"
         case .kanji: "字"
+        case .hangul: "한"
+        case .latin: "Aa"
+        case .ipa: "ə"
         }
     }
 
@@ -48,12 +80,15 @@ enum MojiPage: Hashable, Identifiable, Sendable {
     case hiragana
     case katakana
     case kanji(MojiKanjiTheme)
+    case hangul
+    case latin
+    case ipa
 
     static let legacyKanjiKey = "kanji"
     static let legacyKanjiPlusKey = "kanji_plus"
     static let legacyKanjiKeys = [legacyKanjiKey, legacyKanjiPlusKey]
 
-    static let all: [MojiPage] = [.hiragana, .katakana] + MojiKanjiTheme.allCases.map { .kanji($0) }
+    static let all: [MojiPage] = [.hiragana, .katakana] + MojiKanjiTheme.allCases.map { .kanji($0) } + [.hangul, .latin, .ipa]
 
     private static let kanjiPrefix = "kanji."
 
@@ -62,6 +97,9 @@ enum MojiPage: Hashable, Identifiable, Sendable {
         case .hiragana: self = .hiragana
         case .katakana: self = .katakana
         case .kanji: self = .kanji(theme)
+        case .hangul: self = .hangul
+        case .latin: self = .latin
+        case .ipa: self = .ipa
         }
     }
 
@@ -71,6 +109,12 @@ enum MojiPage: Hashable, Identifiable, Sendable {
             self = .hiragana
         case "katakana":
             self = .katakana
+        case "hangul":
+            self = .hangul
+        case "latin":
+            self = .latin
+        case "ipa":
+            self = .ipa
         default:
             guard rawValue.hasPrefix(Self.kanjiPrefix),
                   let theme = MojiKanjiTheme(rawValue: String(rawValue.dropFirst(Self.kanjiPrefix.count))) else {
@@ -85,6 +129,9 @@ enum MojiPage: Hashable, Identifiable, Sendable {
         case .hiragana: "hiragana"
         case .katakana: "katakana"
         case .kanji(let theme): Self.kanjiPrefix + theme.rawValue
+        case .hangul: "hangul"
+        case .latin: "latin"
+        case .ipa: "ipa"
         }
     }
 
@@ -95,6 +142,9 @@ enum MojiPage: Hashable, Identifiable, Sendable {
         case .hiragana: .hiragana
         case .katakana: .katakana
         case .kanji: .kanji
+        case .hangul: .hangul
+        case .latin: .latin
+        case .ipa: .ipa
         }
     }
 
@@ -156,8 +206,11 @@ struct MojiCharacter: Identifiable, Hashable, Sendable {
     let reading: String?
     let meaning: String?
     var otherReadings: [MojiReading] = []
+    /// What the voice says when it differs from the reading: a Hangul letter's name, an English example word.
+    var spoken: String? = nil
 
     var speech: String {
+        if let spoken { return spoken }
         guard let reading else { return glyph }
         return reading
             .replacingOccurrences(of: "(", with: "")

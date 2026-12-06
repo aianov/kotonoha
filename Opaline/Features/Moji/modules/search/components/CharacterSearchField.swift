@@ -33,7 +33,13 @@ struct CharacterSearchField: View {
 
             CharacterSearchTextField(
                 text: state.query,
-                placeholder: String(localized: "あ, ka, 日"),
+                placeholder: {
+                    switch MojiStudyScope.languageID {
+                    case "ko": return "ㄱ, g, г"
+                    case "en": return "A, эй, æ"
+                    default: return String(localized: "あ, ka, 日")
+                    }
+                }(),
                 isActive: isActive,
                 focusRequest: focusRequest,
                 textColor: UIColor(theme.text.primary),

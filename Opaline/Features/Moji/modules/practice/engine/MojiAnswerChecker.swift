@@ -23,6 +23,9 @@ enum MojiAnswerChecker {
         for answer: MojiCharacter,
         direction: MojiQuizDirection
     ) -> Bool {
+        if answer.script.isForeign, direction == .glyphToRomaji {
+            return foreignAnswers(for: answer).contains(fold(typed))
+        }
         switch direction {
         case .glyphToRomaji:
             let normalized = MojiRomaji.normalize(typed)
@@ -35,8 +38,29 @@ enum MojiAnswerChecker {
         }
     }
 
+    /// Typed answers for Hangul, English letters and sounds: case, spaces and ё do not matter; a Hangul
+    /// letter is also right with its Russian sound.
+    static func foreignAnswers(for character: MojiCharacter) -> Set<String> {
+        var accepted: Set<String> = [fold(character.romaji)]
+        for part in character.romaji.split(separator: "/") { accepted.insert(fold(String(part))) }
+        if character.script == .hangul, let hint = character.meaning {
+            for part in hint.split(separator: "/") where part.count <= 3 { accepted.insert(fold(String(part))) }
+        }
+        accepted.remove("")
+        return accepted
+    }
+
+    static func fold(_ text: String) -> String {
+        text.lowercased()
+            .replacingOccurrences(of: "ё", with: "е")
+            .filter { !$0.isWhitespace && $0 != "-" }
+    }
+
     static func writtenAnswers(for character: MojiCharacter) -> Set<String> {
         var accepted: Set<String> = [character.glyph.precomposedStringWithCanonicalMapping]
+        if character.script == .latin {
+            for letter in character.glyph { accepted.insert(String(letter)) }
+        }
         guard character.script.isKanji else { return accepted }
         let readings = [character.reading].compactMap { $0 } + character.otherReadings.map(\.kana)
         for reading in readings {
@@ -52,6 +76,7 @@ enum MojiAnswerChecker {
     }
 
     static func romajiAnswers(for character: MojiCharacter) -> Set<String> {
+        if character.script.isForeign { return foreignAnswers(for: character) }
         var accepted: Set<String> = []
         let readings = [character.reading ?? character.glyph] + character.otherReadings.map(\.kana)
         for reading in readings {

@@ -62,11 +62,13 @@ struct CharacterCell: View {
     private var theme: AppTheme { ThemeStore.shared.currentTheme }
 
     static func height(for script: MojiScript) -> CGFloat {
-        script.isKanji ? 98 : 80
+        script.isKanji || script.isForeign ? 98 : 80
     }
 
     private var glyphSize: CGFloat {
-        switch character.glyph.count {
+        // Compatibility jamo draw small inside their box.
+        if character.script == .hangul { return character.glyph.count == 1 ? 34 : 26 }
+        return switch character.glyph.count {
         case 1: character.script.isKanji ? 30 : 26
         case 2: 24
         default: 22

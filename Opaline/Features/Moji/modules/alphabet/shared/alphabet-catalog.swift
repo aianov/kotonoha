@@ -64,6 +64,18 @@ struct MojiAlphabetCatalog: Sendable {
                             reading: nil,
                             meaning: nil
                         )
+                    case let .letter(glyph, romaji, idSuffix, name, hint, say):
+                        character = MojiCharacter(
+                            id: "\(definition.idPrefix)-\(idSuffix)",
+                            script: page.script,
+                            page: page,
+                            sectionID: sectionID,
+                            glyph: glyph,
+                            romaji: romaji,
+                            reading: name,
+                            meaning: hint,
+                            spoken: say
+                        )
                     case let .kanji(glyph, romaji, reading, meaning):
                         character = MojiCharacter(
                             id: "\(definition.idPrefix)-\(glyph)",

@@ -9,11 +9,13 @@ final class MojiSpeech {
     private init() {}
 
     func speak(_ character: MojiCharacter) {
-        Speech.shared.speakOriginal(character.speech, language: JapaneseLanguage())
+        Speech.shared.speakOriginal(character.speech, language: character.script.language)
     }
 
     func speak(sequence characters: [MojiCharacter]) {
-        Speech.shared.speakOriginal(characters.map(\.speech).joined(separator: "、"), language: JapaneseLanguage())
+        let language = characters.first?.script.language ?? JapaneseLanguage()
+        let joint = language.id == "ja" ? "、" : ", "
+        Speech.shared.speakOriginal(characters.map(\.speech).joined(separator: joint), language: language)
     }
 
     func stop() {

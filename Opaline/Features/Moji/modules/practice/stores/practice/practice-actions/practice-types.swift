@@ -267,20 +267,28 @@ struct PracticeQuestionModel: Identifiable, Equatable {
                 ? String(localized: "Which kanji means this?")
                 : String(localized: "Which character makes this sound?")
         case (.romaji, _):
-            script.isKanji
-                ? String(localized: "How do you read this kanji?")
-                : String(localized: "Type this sound in romaji")
+            switch script {
+            case .kanji: String(localized: "How do you read this kanji?")
+            case .hangul: "Напиши звук латиницей или по-русски"
+            case .latin: "Напиши, как называется буква"
+            case .ipa: "Напиши звук русскими буквами"
+            default: String(localized: "Type this sound in romaji")
+            }
         case (.character, _):
             switch script {
             case .hiragana: String(localized: "Write this sound in hiragana")
             case .katakana: String(localized: "Write this sound in katakana")
             case .kanji: String(localized: "Write the kanji that means this")
+            case .hangul: "Напиши эту букву хангылем"
+            case .latin: "Напиши эту букву"
+            case .ipa: "Напиши этот значок"
             }
         case (.drawing, _):
             switch script {
             case .hiragana: String(localized: "Draw this sound in hiragana")
             case .katakana: String(localized: "Draw this sound in katakana")
             case .kanji: String(localized: "Draw the kanji that means this")
+            case .hangul, .latin, .ipa: "Нарисуй эту букву"
             }
         }
     }

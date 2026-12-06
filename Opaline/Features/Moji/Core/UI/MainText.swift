@@ -64,6 +64,18 @@ struct SecondaryText: View {
 }
 
 struct GlyphText: View {
+    /// Japanese glyph shapes for kana and kanji; Hangul in a Korean face, letters and IPA in the system one.
+    static func typesetting(_ text: String) -> String {
+        for u in text.unicodeScalars {
+            switch u.value {
+            case 0x1100...0x11FF, 0x3130...0x318F, 0xAC00...0xD7A3: return "ko"
+            case 0x3040...0x30FF, 0x3400...0x9FFF: return "ja"
+            default: continue
+            }
+        }
+        return "en"
+    }
+
     let text: String
     var size: CGFloat
     var weight: Font.Weight = .regular
@@ -74,7 +86,7 @@ struct GlyphText: View {
 
     var body: some View {
         Text(text)
-            .typesettingLanguage(Locale.Language(identifier: "ja"))
+            .typesettingLanguage(Locale.Language(identifier: Self.typesetting(text)))
             .font(.system(size: size, weight: weight))
             .foregroundStyle(color ?? theme.text.primary)
             .lineLimit(1)

@@ -3,6 +3,8 @@ import Foundation
 enum MojiCellSpec: Sendable {
     case kana(_ glyph: String, _ romaji: String, id: String? = nil)
     case kanji(_ glyph: String, _ romaji: String, _ reading: String, _ meaning: String)
+    /// A letter of another study language: answer, optional name line, optional Russian hint, what the voice says.
+    case letter(_ glyph: String, _ romaji: String, id: String, name: String? = nil, hint: String? = nil, say: String? = nil)
     case gap
 }
 
@@ -23,7 +25,7 @@ struct MojiPageDefinition: Sendable {
 }
 
 enum MojiAlphabetData {
-    static let pages: [MojiPageDefinition] = [hiragana, katakana] + kanjiThemes
+    static let pages: [MojiPageDefinition] = [hiragana, katakana] + kanjiThemes + [hangul, latin, ipa]
 
     static let hiragana = MojiPageDefinition(
         page: .hiragana,
