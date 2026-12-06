@@ -32,6 +32,7 @@ final class DubEngine {
         var buffer: AVAudioPCMBuffer
         var window: Double
         var queued: Date
+        var boost: Int
     }
 
     private let engine = AVAudioEngine()
@@ -43,6 +44,13 @@ final class DubEngine {
     private var queue: [Waiting] = []
     private var paused = false
     private var rampToken = 0
+    /// Wall clock moment the talking chunk should be done by: the start of the next sentence in the video.
+    private var deadline = Date.distantFuture
+    private var pausedAt: Date?
+    /// Highest live rate for the talking chunk: what is left of the user's speed limit after the speed-up
+    /// already baked in at synthesis.
+    private var liveCap: Float = 1
+    private var loggedFast = false
 
     /// Two behind and the current chunk still has more than this to say: it fades out instead of finishing.
     private static let longRemainder = 1.6
@@ -142,14 +150,14 @@ final class DubEngine {
     }
 
     /// Queues the chunk behind the one talking, or starts it at once when the voice is free.
-    func play(_ buffer: AVAudioPCMBuffer, window: Double) {
+    func play(_ buffer: AVAudioPCMBuffer, window: Double, boost: Int = 0) {
         guard let buffer = Self.normalize(buffer) else { return }
         if speaking, !reallySpeaking { engineLost("silent") }
         guard speaking else {
-            start(buffer, window: window)
+            start(buffer, window: window, boost: boost)
             return
         }
-        queue.append(Waiting(buffer: buffer, window: window, queued: Date()))
+        queue.append(Waiting(buffer: buffer, window: window, queued: Date(), boost: boost))
         let left = remaining
         if queue.count >= 2 {
             // Two sentences behind. Chunks that never started are skipped, only the newest stays.
@@ -158,18 +166,18 @@ final class DubEngine {
             VoiceLog.write("dub skip=\(skipped) left=\(String(format: "%.2f", left))")
             if left > Self.longRemainder {
                 let next = queue.removeFirst()
-                start(next.buffer, window: next.window)
+                start(next.buffer, window: next.window, boost: next.boost)
                 return
             }
         }
-        // The next sentence is already waiting: finish this one a little faster, smoothly.
-        ramp(to: Self.maxRate)
+        // The next sentence is already waiting: finish this one as fast as allowed, smoothly.
+        ramp(to: liveCap)
         #if DEBUG
         NSLog("KTDUB queued left=%.2f waiting=%d", left, queue.count)
         #endif
     }
 
-    private func start(_ buffer: AVAudioPCMBuffer, window: Double) {
+    private func start(_ buffer: AVAudioPCMBuffer, window: Double, boost: Int = 0) {
         generation += 1
         rampToken += 1
         let gen = generation
@@ -192,7 +200,11 @@ final class DubEngine {
         }
         currentFrames = AVAudioFramePosition(buffer.frameLength)
         let duration = Double(buffer.frameLength) / Self.format.sampleRate
-        currentRate = Float(min(Double(Self.maxRate), max(1.0, duration / max(0.6, window))))
+        liveCap = Self.liveCap(boost: boost)
+        deadline = Date().addingTimeInterval(window)
+        pausedAt = paused ? Date() : nil
+        loggedFast = false
+        currentRate = Float(min(Double(liveCap), max(1.0, duration / max(0.6, window - 0.12))))
         v.pitch.rate = currentRate
         v.node.volume = Float(UserDefaults.standard.object(forKey: Settings.voiceVolume) as? Double ?? 1)
         v.node.scheduleBuffer(buffer, at: nil, options: [], completionCallbackType: .dataPlayedBack) { [weak self] _ in
@@ -201,9 +213,49 @@ final class DubEngine {
         v.node.play()
         if paused { v.node.pause() }
         setSpeaking(true)
+        steerLoop(gen)
         #if DEBUG
         NSLog("KTDUB start dur=%.2f window=%.2f rate=%.2f", duration, window, currentRate)
         #endif
+    }
+
+    static func liveCap(boost: Int) -> Float {
+        Float(max(1.0, maxSpeed / (1 + Double(boost) / 100)))
+    }
+
+    /// Ten times a second: how much is left to say against how long until the next sentence starts. The voice
+    /// speeds up just enough to land on time and settles back to normal once it is ahead, never past the limit.
+    private func steerLoop(_ gen: Int) {
+        Task { @MainActor in
+            while gen == generation, speaking {
+                try? await Task.sleep(for: .milliseconds(100))
+                guard gen == generation, speaking else { return }
+                if !paused { steer() }
+            }
+        }
+    }
+
+    private func steer() {
+        let v = voices[active]
+        guard let nodeTime = v.node.lastRenderTime, let playerTime = v.node.playerTime(forNodeTime: nodeTime) else { return }
+        let audioLeft = max(0, Double(currentFrames) - Double(playerTime.sampleTime)) / Self.format.sampleRate
+        guard audioLeft > 0.15 else { return }
+        // A short breath before the next sentence.
+        let timeLeft = deadline.timeIntervalSinceNow - 0.12
+        var wanted = Float(audioLeft / max(timeLeft, 0.3))
+        if !queue.isEmpty { wanted = max(wanted, liveCap) }
+        wanted = min(liveCap, max(1, wanted))
+        // Up quickly, down gently: speeding up late sounds worse than staying a little fast.
+        let step: Float = wanted > currentRate ? 0.05 : 0.02
+        let next = abs(wanted - currentRate) <= step ? wanted : currentRate + (wanted > currentRate ? step : -step)
+        guard abs(next - currentRate) > 0.001 else { return }
+        rampToken += 1
+        v.pitch.rate = next
+        currentRate = next
+        if next > 1.12, !loggedFast {
+            loggedFast = true
+            VoiceLog.write("dub speed up \(String(format: "%.2f", next)) left=\(String(format: "%.1f", audioLeft)) time=\(String(format: "%.1f", timeLeft))")
+        }
     }
 
     /// Eases the playback rate of the talking chunk towards `target` over a quarter of a second.
@@ -245,19 +297,23 @@ final class DubEngine {
         if !queue.isEmpty {
             let next = queue.removeFirst()
             let waited = Date().timeIntervalSince(next.queued)
-            start(next.buffer, window: max(0.6, next.window - waited))
+            start(next.buffer, window: max(0.6, next.window - waited), boost: next.boost)
         } else {
             setSpeaking(false)
         }
     }
 
     func pause() {
+        if !paused { pausedAt = Date() }
         paused = true
         if speaking, engine.isRunning { voices[active].node.pause() }
         voices[1 - active].node.stop()
     }
 
     func resume() {
+        // The video stood still too, so the time to the next sentence is what it was.
+        if let p = pausedAt { deadline = deadline.addingTimeInterval(Date().timeIntervalSince(p)) }
+        pausedAt = nil
         paused = false
         guard speaking else { return }
         // Playing a node of a stopped engine throws; a lost engine drops the phrase and the next one restarts it.

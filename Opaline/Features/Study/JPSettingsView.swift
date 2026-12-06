@@ -125,6 +125,7 @@ struct JPSettingsView: View {
                 }
                 if voiceEngine == "neural" {
                     Picker("Русский голос", selection: $voiceName) {
+                        Text("Авто, самый стабильный").tag(NeuralTTS.auto)
                         ForEach(NeuralTTS.russianVoices) { Text($0.title).tag($0.id) }
                     }
                     Picker("\(language.title) голос", selection: $studyVoice) {

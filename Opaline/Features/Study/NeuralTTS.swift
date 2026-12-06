@@ -14,8 +14,156 @@ actor NeuralTTS {
     static let russianVoices: [VoiceInfo] = [
         VoiceInfo(id: "ru-RU-SvetlanaNeural", title: "Светлана", lang: "ru-RU"),
         VoiceInfo(id: "ru-RU-DmitryNeural", title: "Дмитрий", lang: "ru-RU"),
-        VoiceInfo(id: "ru-RU-DariyaNeural", title: "Дарья", lang: "ru-RU"),
+        VoiceInfo(id: "en-US-EmmaMultilingualNeural", title: "Эмма, мультиязычная", lang: "ru-RU"),
+        VoiceInfo(id: "en-US-AvaMultilingualNeural", title: "Ава, мультиязычная", lang: "ru-RU"),
+        VoiceInfo(id: "en-US-AndrewMultilingualNeural", title: "Эндрю, мультиязычный", lang: "ru-RU"),
+        VoiceInfo(id: "en-US-BrianMultilingualNeural", title: "Брайан, мультиязычный", lang: "ru-RU"),
     ]
+
+    /// Neural voices that read many languages, Russian included. Since December 2026 the service drops or stalls
+    /// whole voices for hours (the Russian ones among them), so a phrase goes to the next healthy voice instead
+    /// of falling back to the robotic on device one.
+    static let multilingual = ["en-US-EmmaMultilingualNeural", "en-US-AvaMultilingualNeural", "en-US-AndrewMultilingualNeural", "en-US-BrianMultilingualNeural"]
+
+    private static let female: Set<String> = [
+        "ru-RU-SvetlanaNeural", "en-US-EmmaMultilingualNeural", "en-US-AvaMultilingualNeural", "ja-JP-NanamiNeural",
+        "ko-KR-SunHiNeural", "en-US-AriaNeural", "en-GB-SoniaNeural",
+    ]
+
+    /// Language of the text a voice reads: a multilingual voice picked for the dub reads Russian.
+    static func textLanguage(of voice: String) -> String {
+        voice == auto || multilingual.contains(voice) ? "ru-RU" : String(voice.prefix(5))
+    }
+
+    /// Voices to try for a phrase, the chosen one first: other voices of the text's language, then multilingual
+    /// ones, a voice of the same gender before the others so a stand in sounds close.
+    static func chain(for voice: String, lang: String) -> [String] {
+        var known = russianVoices.map(\.id).filter { !multilingual.contains($0) }
+        for l in StudyLanguages.all { known += l.voices.map(\.id) }
+        let others = (known.filter { $0.hasPrefix(lang) } + multilingual).filter { $0 != voice }
+        var unique: [String] = []
+        for v in others where !unique.contains(v) { unique.append(v) }
+        let wantsFemale = female.contains(voice)
+        let sorted = unique.enumerated().sorted { a, b in
+            let fa = female.contains(a.element) == wantsFemale, fb = female.contains(b.element) == wantsFemale
+            return fa != fb ? fa : a.offset < b.offset
+        }.map(\.element)
+        return [voice] + sorted
+    }
+
+    /// «Авто»: the dub takes whichever voice is answering best right now, female ones first.
+    static let auto = "auto"
+    static let autoOrder = [
+        "ru-RU-SvetlanaNeural", "en-US-EmmaMultilingualNeural", "en-US-AvaMultilingualNeural",
+        "ru-RU-DmitryNeural", "en-US-AndrewMultilingualNeural", "en-US-BrianMultilingualNeural",
+    ]
+
+    static func title(of voice: String) -> String {
+        if voice == auto { return "Авто" }
+        var all = russianVoices
+        for l in StudyLanguages.all { all += l.voices }
+        return all.first { $0.id == voice }?.title.components(separatedBy: ",").first ?? voice
+    }
+
+    /// What the app knows about a voice: how often it failed lately, until when it rests, how fast it reads.
+    /// Kept across launches, so a voice the service broke for the day is not the first one tried after a restart.
+    private struct Health: Codable {
+        var strikes = 0
+        var restUntil: TimeInterval = 0
+        /// Seconds per ten characters, smoothed.
+        var pace: Double?
+        var lastProbe: TimeInterval = 0
+    }
+
+    private static let healthKey = "voiceHealth"
+    private var health: [String: Health] = NeuralTTS.loadHealth()
+
+    private static func loadHealth() -> [String: Health] {
+        guard let data = UserDefaults.standard.data(forKey: healthKey),
+              var stored = try? JSONDecoder().decode([String: Health].self, from: data) else { return [:] }
+        // Failures older than half an hour are forgiven: the service changes its mind often.
+        let now = Date().timeIntervalSince1970
+        for (k, h) in stored where h.strikes > 0 && h.restUntil < now - 1800 { stored[k]?.strikes = 0 }
+        return stored
+    }
+
+    private func saveHealth() {
+        if let data = try? JSONEncoder().encode(health) { UserDefaults.standard.set(data, forKey: Self.healthKey) }
+    }
+
+    private func isHealthy(_ voice: String) -> Bool { (health[voice]?.strikes ?? 0) == 0 }
+
+    private func strike(_ voice: String) {
+        var h = health[voice] ?? Health()
+        // Both connections often see the same outage at once; that is one failure, not two.
+        let now = Date().timeIntervalSince1970
+        if h.strikes > 0, h.restUntil - now > min(600.0, 60 * pow(2, Double(h.strikes - 1))) - 10 { return }
+        h.strikes += 1
+        let seconds = min(600.0, 60 * pow(2, Double(h.strikes - 1)))
+        h.restUntil = Date().timeIntervalSince1970 + seconds
+        health[voice] = h
+        saveHealth()
+        VoiceLog.write("voice rest \(voice) \(Int(seconds))s")
+    }
+
+    /// A good answer: the voice is healthy again and its reading pace is remembered.
+    private func record(_ voice: String, seconds: Double, chars: Int) {
+        var h = health[voice] ?? Health()
+        let pace = seconds / Double(max(chars, 10)) * 10
+        h.pace = h.pace.map { $0 * 0.7 + pace * 0.3 } ?? pace
+        let wasSick = h.strikes > 0
+        h.strikes = 0
+        h.restUntil = 0
+        health[voice] = h
+        if wasSick { VoiceLog.write("voice back \(voice)") }
+        saveHealth()
+    }
+
+    /// Order to try voices for a phrase. Healthy ones first (in «Авто» the quickest of them leads), then ones whose
+    /// rest is over, and resting ones only when nothing else is left.
+    private func plan(for voice: String, lang: String) -> [String] {
+        let chain = voice == Self.auto ? Self.autoOrder : Self.chain(for: voice, lang: lang)
+        let now = Date().timeIntervalSince1970
+        var good = chain.filter(isHealthy)
+        if voice == Self.auto {
+            let rank = Dictionary(uniqueKeysWithValues: chain.enumerated().map { ($1, $0) })
+            // Pace decides, with a small nudge towards the usual order so equal voices do not swap every phrase.
+            // A voice never heard from yet ranks behind one known to work.
+            func score(_ v: String) -> Double { (health[v]?.pace ?? 2.5) + Double(rank[v] ?? 0) * 0.08 }
+            good.sort { score($0) < score($1) }
+        }
+        let rested = chain.filter { !isHealthy($0) && (health[$0]?.restUntil ?? 0) <= now }
+        let resting = chain.filter { !isHealthy($0) && (health[$0]?.restUntil ?? 0) > now }
+        return good + rested + resting
+    }
+
+    private static func probeText(_ lang: String) -> String {
+        switch lang.prefix(2) {
+        case "ja": return "はい。"
+        case "ko": return "네."
+        case "en": return "Okay."
+        default: return "Хорошо."
+        }
+    }
+
+    /// When a better voice of the plan is out of its rest, it gets a quiet check on an idle connection, so a live
+    /// phrase never pays for finding out whether it is back.
+    private func probeIfIdle(plan: [String], used: String, lang: String) async {
+        guard busy == 0, waiters.isEmpty else { return }
+        let now = Date().timeIntervalSince1970
+        guard let candidate = plan.prefix(while: { $0 != used }).first(where: { v in
+            guard let h = health[v], h.strikes > 0 else { return false }
+            return h.restUntil <= now && now - h.lastProbe > 45
+        }) else { return }
+        health[candidate]?.lastProbe = now
+        guard busy < allowed, let lane = freeLanes.popLast() else { return }
+        busy += 1
+        defer { releaseLane(lane) }
+        VoiceLog.write("voice probe \(candidate)")
+        if case .failure = await attempt(Self.probeText(lang), voice: candidate, lang: lang, rate: 0, pitch: 0, lane: lane, due: .infinity, epoch: nil) {
+            strike(candidate)
+        }
+    }
 
     private static let token = "6A5AA1D4EAFF4E9FB37E23D68491D6F4"
     private static let chromium = "143.0.3650.75"
@@ -23,12 +171,15 @@ actor NeuralTTS {
     private var order: [String] = []
     private var inflight: [String: Task<Data?, Never>] = [:]
 
-    /// Three persistent connections. The service streams audio at about real time per connection, so
-    /// throughput comes from lanes, and a kept connection skips the handshake on every phrase. More than three
-    /// at once gets connections reset.
+    /// Three persistent connections plus the backup slot. Each phrase takes the service anywhere from 1.5 to 9 s,
+    /// so throughput comes from lanes, and a kept connection skips the handshake. Four at once from one address
+    /// held fine in December 2026; after a reset the dub drops to two for a minute.
     private static let laneCount = 3
-    private var sockets: [URLSessionWebSocketTask?] = Array(repeating: nil, count: laneCount)
-    private var lastUse: [Date] = Array(repeating: .distantPast, count: laneCount)
+    /// One more slot past the regular lanes serves only the backup request of an urgent phrase.
+    private static var hedgeLane: Int { laneCount }
+    private var hedging = false
+    private var sockets: [URLSessionWebSocketTask?] = Array(repeating: nil, count: laneCount + 1)
+    private var lastUse: [Date] = Array(repeating: .distantPast, count: laneCount + 1)
     private var freeLanes: [Int] = Array(0..<laneCount)
 
     /// A phrase waiting for a connection. Dub phrases carry the video time they are due and an epoch; a seek
@@ -115,14 +266,91 @@ actor NeuralTTS {
     /// than to find out by a reset.
     private static let maxIdle: TimeInterval = 8
 
+    /// Tries the voices of the plan in turn on one connection slot until one reads the phrase.
     private func synthesizeLimited(_ text: String, voice: String, rate: Int, pitch: Int, due: Double, epoch tag: Int?) async -> Data? {
         guard let lane = await acquireLane(due: due, epoch: tag) else { return nil }
-        defer { releaseLane(lane) }
+        let lang = Self.textLanguage(of: voice)
+        let order = plan(for: voice, lang: lang)
+        var reason = "нет ответа"
+        var result: Data?
+        var used: String?
+        loop: for candidate in order {
+            if stale(due: due, epoch: tag) { break }
+            switch await attempt(text, voice: candidate, lang: lang, rate: rate, pitch: pitch, lane: lane, due: due, epoch: tag) {
+            case .success(let data):
+                if candidate != order.first { VoiceLog.write("voice stand in \(candidate) for \(voice)") }
+                result = data
+                used = candidate
+                break loop
+            case .failure(let why):
+                reason = why
+                strike(candidate)
+            case .stale:
+                break loop
+            }
+        }
+        releaseLane(lane)
+        if let used {
+            let title = Self.title(of: used)
+            await MainActor.run { VoiceHealth.shared.voice = title }
+            await probeIfIdle(plan: order, used: used, lang: lang)
+        } else if !stale(due: due, epoch: tag) {
+            let why = reason
+            await MainActor.run { VoiceHealth.shared.failed(why) }
+        }
+        return result
+    }
+
+    /// The service answers the same phrase in 1.5 s one time and 9 s the next. An urgent dub phrase that has not
+    /// arrived after a moment gets a second request on the spare slot, and whichever comes first is used.
+    private func hedged(_ text: String, voice: String, rate: Int, pitch: Int, due: Double, epoch tag: Int?) async -> Data? {
+        guard due >= 0, tag != nil else {
+            return await synthesizeLimited(text, voice: voice, rate: rate, pitch: pitch, due: due, epoch: tag)
+        }
+        return await withCheckedContinuation { (continuation: CheckedContinuation<Data?, Never>) in
+            let race = FirstAnswer(continuation, expected: 2)
+            Task { race.offer(await self.synthesizeLimited(text, voice: voice, rate: rate, pitch: pitch, due: due, epoch: tag)) }
+            Task {
+                try? await Task.sleep(for: .milliseconds(2500))
+                guard !race.isDone, await self.claimHedge(due: due, epoch: tag) else { race.offer(nil); return }
+                let data = await self.synthesizeHedge(text, voice: voice, rate: rate, pitch: pitch, due: due, epoch: tag)
+                if data != nil { VoiceLog.write("tts backup won chars=\(text.count)") }
+                race.offer(data)
+            }
+        }
+    }
+
+    /// Only a phrase due within a few seconds earns a backup, one at a time.
+    private func claimHedge(due: Double, epoch tag: Int?) -> Bool {
+        guard !hedging, !stale(due: due, epoch: tag), due - playhead < 8 else { return false }
+        hedging = true
+        return true
+    }
+
+    private func synthesizeHedge(_ text: String, voice: String, rate: Int, pitch: Int, due: Double, epoch tag: Int?) async -> Data? {
+        defer { hedging = false }
+        let lang = Self.textLanguage(of: voice)
+        for candidate in plan(for: voice, lang: lang).prefix(2) {
+            if stale(due: due, epoch: tag) { return nil }
+            switch await attempt(text, voice: candidate, lang: lang, rate: rate, pitch: pitch, lane: Self.hedgeLane, due: due, epoch: tag) {
+            case .success(let data): return data
+            case .failure: strike(candidate)
+            case .stale: return nil
+            }
+        }
+        return nil
+    }
+
+    private enum Attempt { case success(Data), failure(String), stale }
+
+    /// One voice on one lane: a kept connection that was reset gets one fresh retry; a fresh one that fails means
+    /// the voice is unwell right now.
+    private func attempt(_ text: String, voice: String, lang: String, rate: Int, pitch: Int, lane: Int, due: Double, epoch tag: Int?) async -> Attempt {
         let started = Date()
         var reason = "нет ответа"
         var fresh = 0
-        while fresh < 2 {
-            if stale(due: due, epoch: tag) { return nil }
+        while fresh < 1 {
+            if stale(due: due, epoch: tag) { return .stale }
             let reused = sockets[lane] != nil && Date().timeIntervalSince(lastUse[lane]) <= Self.maxIdle
             if !reused {
                 sockets[lane]?.cancel(with: .normalClosure, reason: nil)
@@ -130,13 +358,15 @@ actor NeuralTTS {
                 fresh += 1
             }
             guard let socket = sockets[lane] else { reason = "не открылось соединение"; continue }
-            switch await Self.request(text, voice: voice, rate: rate, pitch: pitch, on: socket) {
+            switch await Self.request(text, voice: voice, lang: lang, rate: rate, pitch: pitch, on: socket) {
             case .success(let data):
                 lastUse[lane] = Date()
                 let seconds = Date().timeIntervalSince(started)
-                VoiceLog.write("tts ok lane=\(lane) \(String(format: "%.1f", seconds))s chars=\(text.count) fresh=\(fresh)")
+                VoiceLog.write("tts ok lane=\(lane) \(String(format: "%.1f", seconds))s chars=\(text.count) fresh=\(fresh) voice=\(voice)")
+                // A stalled voice never gets here: it is cut off by the audio start timeout in request.
+                record(voice, seconds: seconds, chars: text.count)
                 await MainActor.run { VoiceHealth.shared.synthesized(seconds: seconds) }
-                return data
+                return .success(data)
             case .failure(let error):
                 reason = error.localizedDescription
                 if (error as NSError).code == 54 || (error as? URLError)?.code == .networkConnectionLost {
@@ -144,14 +374,10 @@ actor NeuralTTS {
                 }
                 sockets[lane]?.cancel(with: .normalClosure, reason: nil)
                 sockets[lane] = nil
-                VoiceLog.write("tts fail lane=\(lane) reused=\(reused) \(reason)")
-                // A reused connection that was reset costs nothing to replace; a fresh one that failed gets a breath.
-                if !reused { try? await Task.sleep(for: .milliseconds(250)) }
+                VoiceLog.write("tts fail lane=\(lane) reused=\(reused) voice=\(voice) \(reason)")
             }
         }
-        let why = reason
-        await MainActor.run { VoiceHealth.shared.failed(why) }
-        return nil
+        return .failure(reason)
     }
 
     /// Speech for the text. `due` orders the queue (sooner first) and `epoch` lets the dub drop phrases that
@@ -160,7 +386,7 @@ actor NeuralTTS {
         let key = "\(voice)|\(rate)|\(pitch)|\(text)"
         if let hit = cache[key] { return hit }
         if let running = inflight[key] { return await running.value }
-        let task = Task<Data?, Never> { await self.synthesizeLimited(text, voice: voice, rate: rate, pitch: pitch, due: due, epoch: epoch) }
+        let task = Task<Data?, Never> { await self.hedged(text, voice: voice, rate: rate, pitch: pitch, due: due, epoch: epoch) }
         inflight[key] = task
         let data = await task.value
         inflight[key] = nil
@@ -225,9 +451,9 @@ actor NeuralTTS {
     }
 
     /// One phrase over an open connection, read until the service says the turn ended.
-    private static func request(_ text: String, voice: String, rate: Int, pitch: Int, on socket: URLSessionWebSocketTask) async -> Result<Data, Error> {
+    /// `lang` is the language of the text, which a multilingual stand in voice reads instead of its own.
+    private static func request(_ text: String, voice: String, lang: String, rate: Int, pitch: Int, on socket: URLSessionWebSocketTask) async -> Result<Data, Error> {
         let id = UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased()
-        let lang = String(voice.prefix(5))
         let ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='\(lang)'><voice name='\(voice)'>"
             + "<prosody pitch='\(pitch >= 0 ? "+" : "")\(pitch)Hz' rate='\(rate >= 0 ? "+" : "")\(rate)%' volume='+0%'>\(escape(text))</prosody></voice></speak>"
         let message = "X-RequestId:\(id)\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:\(timestamp())Z\r\nPath:ssml\r\n\r\n" + ssml
@@ -238,7 +464,8 @@ actor NeuralTTS {
             while true {
                 // A healthy service answers within a fraction of a second; waiting long on a dead one only
                 // delays the retry.
-                let incoming = try await withTimeout(first ? 5 : 7) { try await socket.receive() }
+                // A stalled voice sends turn.start and then nothing: audio has to start within a few seconds.
+                let incoming = try await withTimeout(first ? 5 : (audio.isEmpty ? 4 : 7)) { try await socket.receive() }
                 first = false
                 switch incoming {
                 case .string(let s):
@@ -272,5 +499,35 @@ actor NeuralTTS {
             group.cancelAll()
             return result
         }
+    }
+}
+
+/// Resumes with the first audio that arrives, or with nothing once every runner has given up.
+private final class FirstAnswer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Data?, Never>?
+    private var remaining: Int
+
+    init(_ continuation: CheckedContinuation<Data?, Never>, expected: Int) {
+        self.continuation = continuation
+        remaining = expected
+    }
+
+    var isDone: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return continuation == nil
+    }
+
+    func offer(_ data: Data?) {
+        lock.lock()
+        remaining -= 1
+        var resume: CheckedContinuation<Data?, Never>?
+        if continuation != nil, data != nil || remaining == 0 {
+            resume = continuation
+            continuation = nil
+        }
+        lock.unlock()
+        resume?.resume(returning: data)
     }
 }

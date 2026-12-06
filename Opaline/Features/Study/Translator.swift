@@ -94,9 +94,10 @@ final class Translator {
         let source = source ?? missing.lazy.compactMap { StudyLanguages.detect($0)?.id }.first ?? StudyLanguages.selected.id
         var translated: [String: String] = [:]
         var rejected: [String: String] = [:]
+        for k in missing { if let local = Interjections.russian(for: k, lang: source) { translated[k] = local } }
         let first: TranslationEngine = engine
         let order: [TranslationEngine] = first == .google ? [.google, .apple] : [.apple, .google]
-        var left = missing
+        var left = missing.filter { translated[$0] == nil }
         for e in order where !left.isEmpty {
             let got: [String: String]
             switch e {

@@ -37,6 +37,8 @@ final class VoiceHealth: ObservableObject {
 
     @Published private(set) var source: Source = .idle
     @Published private(set) var lastLatency: Double?
+    /// Name of the live voice that read the last phrase; a stand in shows up here when the chosen one is down.
+    @Published var voice: String?
     private var failures = 0
 
     func spoke(live: Bool) {

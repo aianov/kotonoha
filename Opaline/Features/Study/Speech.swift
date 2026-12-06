@@ -52,7 +52,7 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVA
             if needed > seconds * 0.92 { boost = min(DubEngine.maxSynthesisBoost, Int(((needed / seconds) - 1) * 100) + 5) }
         }
         if neural {
-            let voice = defaults.string(forKey: Settings.voiceName) ?? "ru-RU-SvetlanaNeural"
+            let voice = defaults.string(forKey: Settings.voiceName) ?? NeuralTTS.auto
             let pitch = Int(defaults.double(forKey: Settings.voicePitch))
             if let data = await NeuralTTS.shared.audio(text, voice: voice, rate: neuralRate(rate) + boost, pitch: pitch) {
                 await play(data)
@@ -66,7 +66,7 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate, AVA
     func prefetchRussian(_ texts: [String]) {
         guard neural else { return }
         let rate = neuralRate(defaults.object(forKey: Settings.ruRateKey) as? Double ?? 0.52)
-        let voice = defaults.string(forKey: Settings.voiceName) ?? "ru-RU-SvetlanaNeural"
+        let voice = defaults.string(forKey: Settings.voiceName) ?? NeuralTTS.auto
         let pitch = Int(defaults.double(forKey: Settings.voicePitch))
         for t in texts { Task.detached { _ = await NeuralTTS.shared.audio(t, voice: voice, rate: rate, pitch: pitch) } }
     }

@@ -179,7 +179,7 @@ final class WatchSession: ObservableObject {
                 text = await Translator.shared.translate(cues[i].text, from: language.id)
                 if let text { translations[i] = text }
             }
-            if let text, !text.isEmpty { await Speech.shared.speakRussian(text) }
+            if let text, case let said = Self.speakable(text), !said.isEmpty { await Speech.shared.speakRussian(said) }
             if !wasAuto, activeIndex == i, paused { play() }
         }
     }
@@ -293,7 +293,7 @@ final class WatchSession: ObservableObject {
                 if let first = seen[t], i - first <= 3 { map[i] = nil } else { seen[t] = i }
             }
         }
-        for (k, v) in map { translations[k] = v }
+        for (k, v) in map { translations[k] = Interjections.russian(for: cues[k].text, lang: language.id) ?? v }
     }
 
     private func prefetchTranslations(around i: Int) {
@@ -395,6 +395,8 @@ final class WatchSession: ObservableObject {
     private var dubSegments: [DubSegment] = []
     private var segmentText: [Int: String] = [:]
     private var segmentAudio: [Int: AVAudioPCMBuffer] = [:]
+    /// Speed-up baked in at synthesis per chunk; the live engine only adds what is left of the limit.
+    private var segmentBoost: [Int: Int] = [:]
     /// A chunk whose voice failed is tried again after this moment, if it is still ahead.
     private var segmentRetryAt: [Int: Date] = [:]
     private var synthesizing: Set<Int> = []
@@ -408,7 +410,7 @@ final class WatchSession: ObservableObject {
         VoiceHealth.shared.reset()
         dubSegments = []
         segmentText = [:]
-        segmentAudio = [:]
+        segmentAudio = [:]; segmentBoost = [:]
         segmentRetryAt = [:]
         synthesizing = []
         lastDubbed = nil
@@ -477,10 +479,12 @@ final class WatchSession: ObservableObject {
         Task { await NeuralTTS.shared.dubPosition(epoch: epoch, time: seg.start) }
         guard t < seg.end + 0.2 else { lastDubbed = k; return }
         lastDubbed = k
+        // Only a sound caption like [музыка]: nothing to say.
+        if segmentText[k] == "" { return }
         if let buffer = segmentAudio[k] {
             VoiceHealth.shared.spoke(live: true)
             VoiceLog.write("dub live k=\(k)")
-            DubEngine.shared.play(buffer, window: dubWindow(k) - t)
+            DubEngine.shared.play(buffer, window: dubWindow(k) - t, boost: segmentBoost[k] ?? 0)
             return
         }
         VoiceHealth.shared.spoke(live: false)
@@ -492,6 +496,20 @@ final class WatchSession: ObservableObject {
         NSLog("KTDUB fallback k=%d hasText=%d", k, segmentText[k] == nil ? 0 : 1)
         #endif
         Task {
+            // The live voice is being made right now: a second of patience usually beats switching voices, and
+            // the engine speeds it up to catch the lost time.
+            if synthesizing.contains(k) {
+                for _ in 0..<12 {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    if segmentAudio[k] != nil || video != videoID || lastDubbed != k { break }
+                }
+                if video == videoID, lastDubbed == k, time < seg.end - 0.3, let live = segmentAudio[k] {
+                    VoiceHealth.shared.spoke(live: true)
+                    VoiceLog.write("dub live late k=\(k)")
+                    DubEngine.shared.play(live, window: max(0.6, dubWindow(k) - time), boost: segmentBoost[k] ?? 0)
+                    return
+                }
+            }
             var text = segmentText[k]
             if text == nil {
                 let missing = seg.cues.filter { translations[$0] == nil && cues.indices.contains($0) }
@@ -507,7 +525,7 @@ final class WatchSession: ObservableObject {
             // The video moved on while this was being prepared: a stale chunk is dropped, the next one
             // starts fresh on its own time.
             guard lastDubbed == k, time < seg.end - 0.3 else { return }
-            DubEngine.shared.play(segmentAudio[k] ?? buffer, window: max(0.6, dubWindow(k) - time))
+            DubEngine.shared.play(segmentAudio[k] ?? buffer, window: max(0.6, dubWindow(k) - time), boost: segmentAudio[k] == nil ? 0 : segmentBoost[k] ?? 0)
         }
     }
 
@@ -521,18 +539,35 @@ final class WatchSession: ObservableObject {
 
     /// The voice text of a chunk: the plate's translations of its lines, repeats dropped. Nil until all
     /// lines have one, unless `force` takes whatever is there.
+    /// Text the voice reads for a chunk. Sound captions like [смех], (аплодисменты) or ♪ stay on the plate but
+    /// are not read; a chunk made only of them reads as "" and stays silent.
     private func composeText(_ j: Int, force: Bool = false) -> String? {
         let seg = dubSegments[j]
         var parts: [String] = []
+        var missing = false
         for id in seg.cues {
             guard let tr = translations[id] else {
-                if force { continue }
+                if force { missing = true; continue }
                 return nil
             }
-            if parts.last != tr { parts.append(tr) }
+            let said = Self.speakable(tr)
+            if !said.isEmpty, parts.last != said { parts.append(said) }
         }
         let text = parts.joined(separator: " ").trimmingCharacters(in: .whitespaces)
-        return text.isEmpty ? nil : text
+        if text.isEmpty { return missing ? nil : "" }
+        return text
+    }
+
+    private static let soundCaptions = try! NSRegularExpression(
+        pattern: "\\[[^\\]]*\\]|\\([^)]*\\)|（[^）]*）|【[^】]*】|［[^］]*］|[♪♫♬♩～〜]+"
+    )
+
+    static func speakable(_ text: String) -> String {
+        let range = NSRange(text.startIndex..., in: text)
+        let stripped = soundCaptions.stringByReplacingMatches(in: text, range: range, withTemplate: " ")
+        let words = stripped.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        // Only punctuation left means only a caption was there.
+        return words.contains(where: \.isLetter) || words.contains(where: \.isNumber) ? words : ""
     }
 
     /// Plate translations for the next 40 seconds and voice for the next 30, each requested once.
@@ -547,13 +582,13 @@ final class WatchSession: ObservableObject {
         }
         let defaults = UserDefaults.standard
         let base = Int((((defaults.object(forKey: Settings.ruRateKey) as? Double) ?? 0.52) - 0.5) * 180)
-        let voice = defaults.string(forKey: Settings.voiceName) ?? "ru-RU-SvetlanaNeural"
+        let voice = defaults.string(forKey: Settings.voiceName) ?? NeuralTTS.auto
         let pitch = Int(defaults.double(forKey: Settings.voicePitch))
         let neural = (defaults.string(forKey: Settings.voiceEngine) ?? "neural") == "neural"
         let epoch = dubEpoch
         for j in ahead.prefix(while: { dubSegments[$0].start < now + 30 }).prefix(12)
             where segmentAudio[j] == nil && !synthesizing.contains(j) && (segmentRetryAt[j] ?? .distantPast) < Date() {
-            guard neural, let text = segmentText[j] else { continue }
+            guard neural, let text = segmentText[j], !text.isEmpty else { continue }
             synthesizing.insert(j)
             let seg = dubSegments[j]
             // Talk a bit faster already at synthesis when the text is long for its window, it sounds more natural
@@ -572,6 +607,7 @@ final class WatchSession: ObservableObject {
                 }
                 if let data, let buffer = DubEngine.buffer(from: data) {
                     segmentAudio[j] = buffer
+                    segmentBoost[j] = boost
                     let seconds = Double(buffer.frameLength) / buffer.format.sampleRate
                     if seconds > 0.8, text.count > 8 {
                         let measured = Double(text.count) / (seconds * (1 + Double(boost) / 100))

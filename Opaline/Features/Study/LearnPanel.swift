@@ -331,9 +331,10 @@ struct VoiceQuickPanel: View {
             }
             HStack {
                 Picker("Голос", selection: $voiceName) {
+                    Text("Авто, самый стабильный").tag(NeuralTTS.auto)
                     ForEach(NeuralTTS.russianVoices) { Text($0.title).tag($0.id) }
                 }
-                .pickerStyle(.segmented)
+                .pickerStyle(.menu)
             }
             HStack {
                 Image(systemName: "tortoise").foregroundStyle(.secondary)
@@ -364,7 +365,7 @@ struct VoiceQuickPanel: View {
         let (color, text): (Color, String) = {
             switch health.source {
             case .idle: return (.secondary, "Голос включится на первой фразе")
-            case .live: return (.green, "Говорит живой голос")
+            case .live: return (.green, health.voice.map { "Говорит живой голос, \($0)" } ?? "Говорит живой голос")
             case .fallback: return (.orange, "Живой голос не успел, говорит запасной")
             case .offline(let why): return (.red, "Живой голос не отвечает, \(why)")
             }

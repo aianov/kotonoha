@@ -94,7 +94,7 @@ enum Settings {
             voiceVolume: 1.0,
             duckLevel: 0.25,
             dubMode: "over",
-            voiceName: "ru-RU-SvetlanaNeural",
+            voiceName: NeuralTTS.auto,
             voiceEngine: "neural",
             voicePitch: 0.0,
             jaVoiceName: "ja-JP-NanamiNeural",
@@ -104,5 +104,12 @@ enum Settings {
             studyLanguage: "ja",
             lineAnimation: true,
         ])
+        // December 2026: the Russian voices of the service stall for hours, so a voice picked before «Авто»
+        // existed moves to it once; picking a voice again afterwards sticks.
+        let d = UserDefaults.standard
+        if !d.bool(forKey: "voiceAutoMigrated") {
+            d.set(true, forKey: "voiceAutoMigrated")
+            if let v = d.string(forKey: voiceName), v.hasPrefix("ru-RU") { d.set(NeuralTTS.auto, forKey: voiceName) }
+        }
     }
 }
