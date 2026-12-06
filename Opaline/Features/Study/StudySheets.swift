@@ -216,7 +216,10 @@ struct SubtitleOverlay: View {
                 .animation(lineAnimation ? .smooth(duration: 0.26) : nil, value: i)
                 .animation(.easeOut(duration: 0.2), value: session.translation(for: i) != nil)
             }
-            sideButton("chevron.right") { session.nextLine() }
+            VStack(spacing: 2) {
+                sideButton("chevron.right") { session.nextLine() }
+                playButton
+            }
         }
         .padding(.horizontal, 4)
         .padding(.vertical, 10)
@@ -246,6 +249,28 @@ struct SubtitleOverlay: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    /// Play and pause in the bottom right corner, under the next line chevron and apart from it.
+    private var playButton: some View {
+        Button {
+            if session.paused {
+                pop = nil
+                session.play()
+            } else {
+                session.pause()
+            }
+        } label: {
+            Image(systemName: session.paused ? "play.fill" : "pause.fill")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(.white.opacity(0.9))
+                .frame(width: 34, height: 34)
+                .background(Circle().fill(.white.opacity(0.16)))
+                .frame(width: 40, height: 42)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .sensoryFeedback(.impact(weight: .light), trigger: session.paused)
     }
 
     /// A thin curved stroke inside the top left corner, following the plate's own corner. Drag it to resize,

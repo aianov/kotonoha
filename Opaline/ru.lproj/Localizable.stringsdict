@@ -2,28 +2,366 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Срок кэша: "N день/дня/дней" -->
-	<key>settings.daysCount</key>
+	<key>%lld cards</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
-		<string>%#@days@</string>
-		<key>days</key>
+		<string>%#@value@</string>
+		<key>value</key>
 		<dict>
 			<key>NSStringFormatSpecTypeKey</key>
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
-			<string>d</string>
-			<key>one</key>
-			<string>%d день</string>
+			<string>lld</string>
 			<key>few</key>
-			<string>%d дня</string>
+			<string>%lld карточки</string>
 			<key>many</key>
-			<string>%d дней</string>
+			<string>%lld карточек</string>
+			<key>one</key>
+			<string>%lld карточка</string>
 			<key>other</key>
-			<string>%d дня</string>
+			<string>%lld карточки</string>
 		</dict>
 	</dict>
-	<!-- Метаданные плейлиста: "N видео" (не склоняется) -->
+	<key>%lld cards, newest last</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld карточки, новые в конце</string>
+			<key>many</key>
+			<string>%lld карточек, новые в конце</string>
+			<key>one</key>
+			<string>%lld карточка, новые в конце</string>
+			<key>other</key>
+			<string>%lld карточки, новые в конце</string>
+		</dict>
+	</dict>
+	<key>%lld characters</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld знака</string>
+			<key>many</key>
+			<string>%lld знаков</string>
+			<key>one</key>
+			<string>%lld знак</string>
+			<key>other</key>
+			<string>%lld знака</string>
+		</dict>
+	</dict>
+	<key>%lld characters get full mastery. Lessons skip past them and bring them back now and then for review.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld знака станут выученными. Уроки пропустят их и иногда будут возвращать на повторение.</string>
+			<key>many</key>
+			<string>%lld знаков станут выученными. Уроки пропустят их и иногда будут возвращать на повторение.</string>
+			<key>one</key>
+			<string>%lld знак станет выученным. Уроки пропустят его и иногда будут возвращать на повторение.</string>
+			<key>other</key>
+			<string>%lld знака станут выученными. Уроки пропустят их и иногда будут возвращать на повторение.</string>
+		</dict>
+	</dict>
+	<key>%lld day streak</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld дня подряд</string>
+			<key>many</key>
+			<string>%lld дней подряд</string>
+			<key>one</key>
+			<string>%lld день подряд</string>
+			<key>other</key>
+			<string>%lld дня подряд</string>
+		</dict>
+	</dict>
+	<key>%lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld дня</string>
+			<key>many</key>
+			<string>%lld дней</string>
+			<key>one</key>
+			<string>%lld день</string>
+			<key>other</key>
+			<string>%lld дня</string>
+		</dict>
+	</dict>
+	<key>%lld mistakes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld ошибки</string>
+			<key>many</key>
+			<string>%lld ошибок</string>
+			<key>one</key>
+			<string>%lld ошибка</string>
+			<key>other</key>
+			<string>%lld ошибки</string>
+		</dict>
+	</dict>
+	<key>%lld notes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld записи</string>
+			<key>many</key>
+			<string>%lld записей</string>
+			<key>one</key>
+			<string>%lld запись</string>
+			<key>other</key>
+			<string>%lld записи</string>
+		</dict>
+	</dict>
+	<key>%lld notes from this folder stay in All.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld записи из этой папки останутся во вкладке «Все».</string>
+			<key>many</key>
+			<string>%lld записей из этой папки останутся во вкладке «Все».</string>
+			<key>one</key>
+			<string>%lld запись из этой папки останется во вкладке «Все».</string>
+			<key>other</key>
+			<string>%lld записи из этой папки останутся во вкладке «Все».</string>
+		</dict>
+	</dict>
+	<key>%lld sessions</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld занятия</string>
+			<key>many</key>
+			<string>%lld занятий</string>
+			<key>one</key>
+			<string>%lld занятие</string>
+			<key>other</key>
+			<string>%lld занятия</string>
+		</dict>
+	</dict>
+	<key>%lld words</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld слова</string>
+			<key>many</key>
+			<string>%lld слов</string>
+			<key>one</key>
+			<string>%lld слово</string>
+			<key>other</key>
+			<string>%lld слова</string>
+		</dict>
+	</dict>
+	<key>%lld words, most frequent first</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>%lld слова, от частых к редким</string>
+			<key>many</key>
+			<string>%lld слов, от частых к редким</string>
+			<key>one</key>
+			<string>%lld слово, от частых к редким</string>
+			<key>other</key>
+			<string>%lld слова, от частых к редким</string>
+		</dict>
+	</dict>
+	<key>%lld writings left</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Осталось написать %lld раза</string>
+			<key>many</key>
+			<string>Осталось написать %lld раз</string>
+			<key>one</key>
+			<string>Осталось написать %lld раз</string>
+			<key>other</key>
+			<string>Осталось написать %lld раза</string>
+		</dict>
+	</dict>
+	<key>All %lld words become mature reviews and come back now and then over the next weeks.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Все %lld слова станут зрелыми и будут иногда возвращаться в ближайшие недели.</string>
+			<key>many</key>
+			<string>Все %lld слов станут зрелыми и будут иногда возвращаться в ближайшие недели.</string>
+			<key>one</key>
+			<string>%lld слово станет зрелым и будет иногда возвращаться в ближайшие недели.</string>
+			<key>other</key>
+			<string>Все %lld слова станут зрелыми и будут иногда возвращаться в ближайшие недели.</string>
+		</dict>
+	</dict>
+	<key>All %lld words become new again. Notes and flags stay.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Все %lld слова снова станут новыми. Заметки и флажки останутся.</string>
+			<key>many</key>
+			<string>Все %lld слов снова станут новыми. Заметки и флажки останутся.</string>
+			<key>one</key>
+			<string>%lld слово снова станет новым. Заметки и флажки останутся.</string>
+			<key>other</key>
+			<string>Все %lld слова снова станут новыми. Заметки и флажки останутся.</string>
+		</dict>
+	</dict>
+	<key>Due in %lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Через %lld дня</string>
+			<key>many</key>
+			<string>Через %lld дней</string>
+			<key>one</key>
+			<string>Через %lld день</string>
+			<key>other</key>
+			<string>Через %lld дня</string>
+		</dict>
+	</dict>
+	<key>Due in the next %lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Срок в ближайшие %lld дня</string>
+			<key>many</key>
+			<string>Срок в ближайшие %lld дней</string>
+			<key>one</key>
+			<string>Срок в ближайший %lld день</string>
+			<key>other</key>
+			<string>Срок в ближайшие %lld дня</string>
+		</dict>
+	</dict>
+	<key>Forgotten in the last %lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>few</key>
+			<string>Забытые за последние %lld дня</string>
+			<key>many</key>
+			<string>Забытые за последние %lld дней</string>
+			<key>one</key>
+			<string>Забытые за последний %lld день</string>
+			<key>other</key>
+			<string>Забытые за последние %lld дня</string>
+		</dict>
+	</dict>
 	<key>common.videosCount</key>
 	<dict>
 		<key>NSStringLocalizedFormatKey</key>
@@ -34,14 +372,34 @@
 			<string>NSStringPluralRuleType</string>
 			<key>NSStringFormatValueTypeKey</key>
 			<string>d</string>
-			<key>one</key>
-			<string>%d видео</string>
 			<key>few</key>
 			<string>%d видео</string>
 			<key>many</key>
 			<string>%d видео</string>
+			<key>one</key>
+			<string>%d видео</string>
 			<key>other</key>
 			<string>%d видео</string>
+		</dict>
+	</dict>
+	<key>settings.daysCount</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@days@</string>
+		<key>days</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>few</key>
+			<string>%d дня</string>
+			<key>many</key>
+			<string>%d дней</string>
+			<key>one</key>
+			<string>%d день</string>
+			<key>other</key>
+			<string>%d дня</string>
 		</dict>
 	</dict>
 </dict>

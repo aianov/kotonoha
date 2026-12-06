@@ -408,6 +408,7 @@ extension WatchViewController {
         commentsPanel.onSelectSort = { [weak self] index in
             self?.selectCommentSort(at: index)
         }
+        setupCommentComposer()
         commentsPanel.isHidden = true
     }
 

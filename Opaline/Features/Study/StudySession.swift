@@ -123,8 +123,11 @@ final class WatchSession: ObservableObject {
             var pick = prefer
             if pick == nil {
                 // The chosen language first; a video with captions only in another study language switches to it.
+                // A Latin script language takes over only when it is spoken in the video (YouTube made automatic
+                // captions for it): English subtitles of a Japanese video are a translation, not the original.
                 for l in [chosen] + StudyLanguages.all.filter({ $0.id != chosen.id }) {
                     let mine = supported.filter { $0.lang.hasPrefix(l.id) }
+                    if l.id != chosen.id, !l.distinctScript, !mine.contains(where: { $0.kind == "asr" }) { continue }
                     if let p = mine.first(where: { $0.kind != "asr" }) ?? mine.first {
                         pick = p
                         break

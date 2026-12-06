@@ -10,6 +10,7 @@ extension MainTabBarController {
         if wantsShortsTab {
             tabs.append(makeShortsTab())
         }
+        tabs.append(StudyTab.make())
         tabs.append(makeSubscriptionsTab())
         tabs.append(makeLibraryTab())
         return tabs

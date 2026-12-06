@@ -42,8 +42,10 @@ final class WordStore: ObservableObject {
     func toggle(_ w: SavedWord) {
         if let i = words.firstIndex(where: { $0.word == w.word }) {
             words.remove(at: i)
+            MojiBridge.remove(w)
         } else {
             words.insert(w, at: 0)
+            MojiBridge.add(w)
         }
         save()
     }

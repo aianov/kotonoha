@@ -26,6 +26,10 @@ protocol StudyLanguage: Sendable {
     var sample: String { get }
     var sampleTranslation: String { get }
 
+    /// True when no other study language shares the script, so the text alone tells the language.
+    /// Latin text could be anything, so English is only assumed when it is the language being studied.
+    var distinctScript: Bool { get }
+
     /// True when the text is written in this language's script.
     func detects(_ text: String) -> Bool
     func analyze(_ text: String) -> AnalyzedLine
@@ -44,13 +48,15 @@ protocol StudyLanguage: Sendable {
 }
 
 extension StudyLanguage {
+    var distinctScript: Bool { true }
+
     /// Settings key of the chosen neural voice for words in this language.
     var voiceKey: String { id == "ja" ? Settings.jaVoiceName : "voice.\(id)" }
     var selectedVoice: String { UserDefaults.standard.string(forKey: voiceKey) ?? defaultVoice }
 }
 
 enum StudyLanguages {
-    static let all: [any StudyLanguage] = [JapaneseLanguage(), KoreanLanguage()]
+    static let all: [any StudyLanguage] = [JapaneseLanguage(), KoreanLanguage(), EnglishLanguage()]
 
     static func language(_ id: String?) -> any StudyLanguage {
         all.first { $0.id == id } ?? all[0]
@@ -65,7 +71,7 @@ enum StudyLanguages {
     static func detect(_ text: String) -> (any StudyLanguage)? {
         let chosen = selected
         if chosen.detects(text) { return chosen }
-        return all.first { $0.detects(text) }
+        return all.first { $0.distinctScript && $0.detects(text) }
     }
 
     /// Posted when the language is switched in settings.

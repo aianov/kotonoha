@@ -11,6 +11,7 @@ final class CommentContentView: UIView {
     private let authorLabel = UILabel()
     private let contentTextView = UITextView()
     private let studyButton = UIButton(type: .system)
+    private let replyButton = UIButton(type: .system)
     /// Read-only like counter under the body — the API only offers the
     /// action to a cookie-authenticated session, so there is nothing to tap.
     private let likeStack = UIStackView()
@@ -59,15 +60,19 @@ final class CommentContentView: UIView {
         // A comment with no likes shows no counter at all rather than "0".
         let hasLikes = !(comment.likeCount ?? "").isEmpty
         likeLabel.text = comment.likeCount
-        likeStack.isHidden = !hasLikes
+        // The action row always stays for «Ответить»; only the counter hides.
+        likeIcon.isHidden = !hasLikes
+        likeLabel.isHidden = !hasLikes
+        likeStack.isHidden = false
         bodyBottom?.isActive = false
-        likeBottom?.isActive = hasLikes
-        bodyBottom?.isActive = !hasLikes
+        likeBottom?.isActive = true
         let theme = ThemeManager.shared
         likeIcon.tintColor = theme.secondaryText
         likeLabel.textColor = theme.secondaryText
         contentTextView.attributedText = CommentBodyCache.body(for: comment)
         installStudyButtonIfNeeded()
+        installReplyButtonIfNeeded()
+        replyButton.tintColor = theme.secondaryText
         studyButton.isHidden = StudyLanguages.detect(comment.content) == nil
         contentTextView.linkTextAttributes = [.foregroundColor: theme.accent]
         contentTextView.delegate = linkDelegate
@@ -190,9 +195,36 @@ extension CommentContentView {
         ])
     }
 
+    /// «Ответить» beside the likes, as in the YouTube app; the watch screen opens the comment box for it.
+    fileprivate func installReplyButtonIfNeeded() {
+        guard replyButton.superview == nil else { return }
+        var config = UIButton.Configuration.plain()
+        config.image = UIImage(systemName: "arrowshape.turn.up.left", withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold))
+        config.title = "Ответить"
+        config.imagePadding = 5
+        config.contentInsets = NSDirectionalEdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 6)
+        config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { a in
+            var a = a
+            a.font = UIFont.systemFont(ofSize: 12, weight: .semibold)
+            return a
+        }
+        replyButton.configuration = config
+        replyButton.addTarget(self, action: #selector(replyTapped), for: .touchUpInside)
+        likeStack.addArrangedSubview(replyButton)
+        likeStack.setCustomSpacing(14, after: likeLabel)
+    }
+
+    @objc fileprivate func replyTapped() {
+        guard let comment else { return }
+        NotificationCenter.default.post(name: .commentReplyRequested, object: nil, userInfo: ["comment": comment, "isReply": isReply])
+    }
+
     @objc fileprivate func studyTapped() {
         guard let text = comment?.content, !text.isEmpty else { return }
         NotificationCenter.default.post(name: .studyBreakdownRequested, object: text)
     }
 }
 
+extension Notification.Name {
+    static let commentReplyRequested = Notification.Name("commentReplyRequested")
+}

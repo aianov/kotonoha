@@ -30,6 +30,9 @@ final class PlayerSheetView: UIView {
     /// The list itself: a table view for comments, a collection view for the
     /// queue. Both are scroll views and the chrome treats them the same.
     private let list: UIScrollView
+    private var listBottom: NSLayoutConstraint?
+    /// The comment box under the list; only the comments panel has one.
+    private(set) var composer: CommentComposerView?
 
     init(list: UIScrollView) {
         self.list = list
@@ -43,13 +46,38 @@ final class PlayerSheetView: UIView {
     }
 
     func applyTheme(_ theme: ThemeManager) {
-        backgroundColor = theme.surface
+        // The page colour, not a lighter card: the sort chips and the rows sit on it seamlessly.
+        backgroundColor = theme.background
         handle.backgroundColor = theme.secondaryText
         titleLabel.textColor = theme.primaryText
-        list.backgroundColor = theme.surface
+        list.backgroundColor = theme.background
+        composer?.applyTheme(theme)
         for button in buttonStack.arrangedSubviews {
             button.tintColor = theme.primaryText
         }
+    }
+
+    /// Adds the comment box at the bottom; it follows the keyboard up.
+    @discardableResult
+    func enableComposer() -> CommentComposerView {
+        if let composer { return composer }
+        let box = CommentComposerView()
+        addSubview(box)
+        listBottom?.isActive = false
+        let followKeyboard = box.bottomAnchor.constraint(equalTo: keyboardLayoutGuide.topAnchor)
+        followKeyboard.priority = UILayoutPriority(998)
+        let inside = box.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor)
+        inside.priority = UILayoutPriority(999)
+        NSLayoutConstraint.activate([
+            box.leadingAnchor.constraint(equalTo: leadingAnchor),
+            box.trailingAnchor.constraint(equalTo: trailingAnchor),
+            followKeyboard,
+            inside,
+            list.bottomAnchor.constraint(equalTo: box.topAnchor)
+        ])
+        composer = box
+        box.applyTheme(ThemeManager.shared)
+        return box
     }
 
     /// Buttons on the trailing edge of the header, in the order given.
@@ -167,5 +195,6 @@ final class PlayerSheetView: UIView {
         let tableBottom = list.bottomAnchor.constraint(equalTo: bottomAnchor)
         tableBottom.priority = UILayoutPriority(999)
         tableBottom.isActive = true
+        listBottom = tableBottom
     }
 }
