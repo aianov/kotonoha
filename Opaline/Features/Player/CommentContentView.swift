@@ -10,6 +10,7 @@ final class CommentContentView: UIView {
     private let avatarView = ThumbnailImageView(frame: .zero)
     private let authorLabel = UILabel()
     private let contentTextView = UITextView()
+    private let studyButton = UIButton(type: .system)
     /// Read-only like counter under the body — the API only offers the
     /// action to a cookie-authenticated session, so there is nothing to tap.
     private let likeStack = UIStackView()
@@ -66,6 +67,8 @@ final class CommentContentView: UIView {
         likeIcon.tintColor = theme.secondaryText
         likeLabel.textColor = theme.secondaryText
         contentTextView.attributedText = CommentBodyCache.body(for: comment)
+        installStudyButtonIfNeeded()
+        studyButton.isHidden = StudyLanguages.detect(comment.content) == nil
         contentTextView.linkTextAttributes = [.foregroundColor: theme.accent]
         contentTextView.delegate = linkDelegate
         authorLabel.textColor = theme.secondaryText
@@ -167,3 +170,29 @@ private enum CommentBodyCache {
         return built
     }
 }
+
+// MARK: - Japanese breakdown
+
+extension CommentContentView {
+    fileprivate func installStudyButtonIfNeeded() {
+        guard studyButton.superview == nil else { return }
+        studyButton.setImage(UIImage(systemName: "character.book.closed.ja",
+                                     withConfiguration: UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)), for: .normal)
+        studyButton.tintColor = .systemBlue
+        studyButton.translatesAutoresizingMaskIntoConstraints = false
+        studyButton.addTarget(self, action: #selector(studyTapped), for: .touchUpInside)
+        addSubview(studyButton)
+        NSLayoutConstraint.activate([
+            studyButton.topAnchor.constraint(equalTo: topAnchor, constant: 0),
+            studyButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: 0),
+            studyButton.widthAnchor.constraint(equalToConstant: 36),
+            studyButton.heightAnchor.constraint(equalToConstant: 30),
+        ])
+    }
+
+    @objc fileprivate func studyTapped() {
+        guard let text = comment?.content, !text.isEmpty else { return }
+        NotificationCenter.default.post(name: .studyBreakdownRequested, object: text)
+    }
+}
+

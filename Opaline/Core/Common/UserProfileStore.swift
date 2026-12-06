@@ -44,6 +44,7 @@ final class UserProfileStore {
 
     private func handleAccountInfo(_ info: (name: String, avatarURL: String?)) {
         displayName = info.name
+        AccountVault.shared.rememberActive(name: info.name, avatarURL: info.avatarURL)
         guard let urlStr = info.avatarURL,
               let avatarURL = URL(string: urlStr)
         else {

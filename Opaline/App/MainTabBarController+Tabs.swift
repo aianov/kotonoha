@@ -4,12 +4,13 @@ import UIKit
 
 extension MainTabBarController {
     func buildTabs() -> [UIViewController] {
-        var tabs = [makeHomeTab(), makeSubscriptionsTab()]
+        var tabs = [makeHomeTab()]
         // Only for users who want shorts at all — the same setting that
         // hides them from every feed.
         if wantsShortsTab {
             tabs.append(makeShortsTab())
         }
+        tabs.append(makeSubscriptionsTab())
         tabs.append(makeLibraryTab())
         return tabs
     }
@@ -51,7 +52,7 @@ extension MainTabBarController {
         )
         library.tabBarItem = UITabBarItem(
             title: "library.title".localized,
-            image: TabBarIcons.library(),
+            image: UIImage(systemName: "person.crop.circle"),
             tag: DefaultTab.library.tabTag
         )
         return library

@@ -60,7 +60,8 @@ final class RotatingNavigationController: UINavigationController {
         if #available(iOS 13.0, *) {
             let appearance = UINavigationBarAppearance()
             appearance.configureWithOpaqueBackground()
-            appearance.backgroundColor = theme.surface
+            appearance.backgroundColor = theme.background
+            appearance.shadowColor = .clear
             appearance.titleTextAttributes = [.foregroundColor: theme.primaryText]
             navigationBar.standardAppearance = appearance
             navigationBar.scrollEdgeAppearance = appearance
@@ -81,6 +82,14 @@ final class RotatingNavigationController: UINavigationController {
         // `topViewController == nil` means this is the root being installed —
         // it gets no back button. Screens that manage their own left item
         // (e.g. the watch screen) are left alone.
+        if #available(iOS 26.0, *) {
+            // The system back button is a perfect glass circle with a centered chevron, and keeping it also
+            // keeps both swipe back gestures, from the edge and from anywhere on the page.
+            topViewController?.navigationItem.backButtonDisplayMode = .minimal
+            viewController.navigationItem.backButtonDisplayMode = .minimal
+            super.pushViewController(viewController, animated: animated)
+            return
+        }
         if topViewController != nil,
            viewController.navigationItem.leftBarButtonItem == nil {
             viewController.navigationItem.hidesBackButton = true

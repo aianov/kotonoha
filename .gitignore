@@ -24,3 +24,7 @@ AGENTS.md
 .mimocode/
 
 __pycache__/
+/build-device/
+/tools/local.env
+/Config/Local.xcconfig
+/data/

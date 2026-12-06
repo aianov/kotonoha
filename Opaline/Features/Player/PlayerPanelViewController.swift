@@ -157,13 +157,13 @@ private extension PlayerPanelViewController {
         }
         let top = window.safeAreaInsets.top
         navWrapperTopConstraint?.constant = top
-        statusBarBackdrop.backgroundColor = ThemeManager.shared.surface
+        statusBarBackdrop.backgroundColor = ThemeManager.shared.background
     }
 
     func installNavigationWrapper() {
         // Backdrop for the status-bar / Dynamic Island region above the nav bar.
         statusBarBackdrop.translatesAutoresizingMaskIntoConstraints = false
-        statusBarBackdrop.backgroundColor = ThemeManager.shared.surface
+        statusBarBackdrop.backgroundColor = ThemeManager.shared.background
         view.addSubview(statusBarBackdrop)
 
         addChild(navigationWrapper)
@@ -384,6 +384,6 @@ extension PlayerPanelViewController {
 
     @objc
     func handleThemeChange() {
-        statusBarBackdrop.backgroundColor = ThemeManager.shared.surface
+        statusBarBackdrop.backgroundColor = ThemeManager.shared.background
     }
 }

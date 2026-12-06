@@ -140,6 +140,13 @@ class SubscriptionVideoCell: UITableViewCell {
         menuButton.isHidden = false
         representedChannelId = video.channelId
         titleLabel.text = video.title
+        let videoTitle = video.title
+        TitleTranslations.shared.translate(videoTitle) { [weak self] translation in
+            guard let self, let translation, self.titleLabel.text == videoTitle else { return }
+            self.titleLabel.attributedText = TitleTranslations.attributed(
+                title: videoTitle, translation: translation,
+                font: self.titleLabel.font, color: self.titleLabel.textColor)
+        }
         channelLabel.text = video.channelName
         dateLabel.text = VideoCardHelper.metaText(
             viewCount: video.viewCount,

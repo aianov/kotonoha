@@ -84,6 +84,7 @@ final class WatchViewController: UIViewController {
     let sponsorBlock = SponsorBlockController()
     var autoplayOverlay: AutoplayOverlayView?
     let playbackFacade = PlaybackFacade()
+    let study = StudyController()
     var pageLoadToken = CancellationToken()
     var isOuterScrollViewDragging = false, didSeekToSavedPosition = false
     var isLoadingQueuePage = false
@@ -250,6 +251,8 @@ final class WatchViewController: UIViewController {
         // The first video never passes through `loadVideoInternal`.
         applyResumePolicy(for: initialVideo)
         setupLayout()
+        study.attachPanel(to: self, scrollView: scrollView)
+        study.open(videoID: initialVideo.id, title: initialVideo.title)
         applyTheme()
         setupNavigationBar()
         loadInitialState()
@@ -267,12 +270,21 @@ final class WatchViewController: UIViewController {
         super.viewDidLayoutSubviews()
         updateLayoutForSize()
         adjustForFloatingNavBar()
+        study.layoutChanged()
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        navigationController?.setNavigationBarHidden(true, animated: animated)
     }
 
     override func viewWillDisappear(
         _ animated: Bool
     ) {
         super.viewWillDisappear(animated)
+        if navigationController?.topViewController !== self {
+            navigationController?.setNavigationBarHidden(false, animated: animated)
+        }
         let isDismissing = isMovingFromParent
             || isBeingDismissed
             || navigationController?.isBeingDismissed == true

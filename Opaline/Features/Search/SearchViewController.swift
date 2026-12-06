@@ -153,7 +153,18 @@ class SearchViewController: UIViewController {
         tableView.backgroundColor = theme.background
         tableView.separatorColor = theme.separator
         searchBar.barStyle = theme.barStyle
+        // The default bar paints its own translucent gray strip; the page background shows through instead,
+        // and only the field itself is a rounded dark pill like in YouTube.
+        searchBar.searchBarStyle = .minimal
+        searchBar.backgroundImage = UIImage()
         searchBar.backgroundColor = theme.background
+        searchBar.barTintColor = theme.background
+        searchBar.isTranslucent = false
+        searchBar.searchTextField.backgroundColor = theme.isDark ? UIColor(white: 0.15, alpha: 1) : UIColor(white: 0.94, alpha: 1)
+        searchBar.searchTextField.textColor = theme.primaryText
+        searchBar.searchTextField.layer.cornerRadius = 18
+        searchBar.searchTextField.layer.cornerCurve = .continuous
+        searchBar.searchTextField.clipsToBounds = true
         searchBar.keyboardAppearance = theme.isDark ? .dark : .default
         tableView.reloadData()
     }

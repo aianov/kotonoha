@@ -59,7 +59,9 @@ class MainTabBarController: UITabBarController {
     override func viewDidLoad() {
         super.viewDidLoad()
         delegate = self
+        UserDefaults.standard.register(defaults: [UserDefaultsKeys.Feed.showShorts: true])
         viewControllers = buildTabs()
+        installYouTubeBar()
         // Falls back to the first tab when the preferred one is not built
         // (Shorts picked, then hidden).
         if let index = viewControllers?.firstIndex(where: {
@@ -85,6 +87,7 @@ class MainTabBarController: UITabBarController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         updateMiniPlayerBarBottomInset()
+        syncYouTubeBar()
     }
 
     override func traitCollectionDidChange(
@@ -128,6 +131,7 @@ class MainTabBarController: UITabBarController {
             tabBar.scrollEdgeAppearance = appearance
         }
         miniPlayerBar?.applyTheme()
+        syncYouTubeBar()
     }
 
     // The tab bar is not always a subview of ours (iPadOS gives it its own
@@ -238,6 +242,7 @@ extension MainTabBarController: UITabBarControllerDelegate {
     ) {
         Feedback.select()
         Feedback.pop(selectedTabIcon())
+        syncYouTubeBar()
     }
 
     /// The icon inside the tab button, not the button: the bar owns its
@@ -252,3 +257,50 @@ extension MainTabBarController: UITabBarControllerDelegate {
         return buttons[selectedIndex].subviews.first { $0 is UIImageView }
     }
 }
+
+// MARK: - YouTube style bottom bar
+
+extension MainTabBarController {
+    private static let youTubeBarTag = 0x79746262
+
+    var youTubeBar: YouTubeTabBar? { view.viewWithTag(Self.youTubeBarTag) as? YouTubeTabBar }
+
+    func installYouTubeBar() {
+        guard youTubeBar == nil else { return }
+        let bar = YouTubeTabBar()
+        bar.tag = Self.youTubeBarTag
+        bar.onSelect = { [weak self] index in
+            guard let self, let vcs = self.viewControllers, index < vcs.count else { return }
+            let vc = vcs[index]
+            if self.delegate?.tabBarController?(self, shouldSelect: vc) ?? true {
+                self.selectedIndex = index
+                self.syncYouTubeBar()
+            }
+        }
+        view.addSubview(bar)
+        refreshYouTubeBarItems()
+    }
+
+    func refreshYouTubeBarItems() {
+        guard let bar = youTubeBar else { return }
+        let items = (viewControllers ?? []).map { ($0.tabBarItem.title ?? "", $0.tabBarItem.tag, $0.tabBarItem.image) }
+        bar.setItems(items)
+        syncYouTubeBar()
+    }
+
+    func syncYouTubeBar() {
+        guard let bar = youTubeBar else { return }
+        let shortsDark = tabBar.overrideUserInterfaceStyle == .dark
+        bar.applyTheme(forceDark: shortsDark)
+        bar.setSelected(selectedIndex)
+        tabBar.alpha = 0
+        let hidden = tabBar.isHidden || tabBar.superview == nil
+        bar.isHidden = hidden
+        guard !hidden else { return }
+        let barFrame = view.convert(tabBar.bounds, from: tabBar)
+        let top = min(barFrame.minY, view.bounds.maxY - view.safeAreaInsets.bottom - 50)
+        bar.frame = CGRect(x: 0, y: top, width: view.bounds.width, height: view.bounds.maxY - top)
+        view.bringSubviewToFront(bar)
+    }
+}
+

@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 
 /// Redrawing these ran once per cell instance, so a screen filling up cost
@@ -55,11 +56,24 @@ final class ToolbarManager {
             action: #selector(UIViewController.toolbarOpenProfile)
         )
 
-        vc.navigationItem.rightBarButtonItems = [profileBtn, settingsBtn, searchBtn]
-        vc.navigationItem.leftBarButtonItem = makeBellButton(
-            target: vc,
-            action: #selector(UIViewController.toolbarOpenNotifications)
-        )
+        if vc is LibraryViewController {
+            settingsBtn.hidesSharedBackground = true
+            profileBtn.hidesSharedBackground = true
+            vc.navigationItem.rightBarButtonItems = [settingsBtn, profileBtn]
+            vc.navigationItem.leftBarButtonItem = nil
+        } else {
+            let bell = makeBellButton(
+                target: vc,
+                action: #selector(UIViewController.toolbarOpenNotifications)
+            )
+            let logo = UIBarButtonItem(customView: YouTubeLogoView())
+            for item in [searchBtn, bell, logo] {
+                item.hidesSharedBackground = true
+            }
+            vc.navigationItem.rightBarButtonItems = [searchBtn, bell]
+            vc.navigationItem.leftBarButtonItem = logo
+            vc.navigationItem.titleView = UIView()
+        }
         NotificationCenter.default.addObserver(
             vc,
             selector: #selector(UIViewController.toolbarRefreshProfileButton),
@@ -73,7 +87,16 @@ final class ToolbarManager {
         button.refresh()
         button.addTarget(target, action: action, for: .touchUpInside)
         button.addTapFeedback()
-        return UIBarButtonItem(customView: button)
+        let holder = UIView(frame: CGRect(x: 0, y: 0, width: 30, height: 30))
+        holder.translatesAutoresizingMaskIntoConstraints = false
+        holder.addSubview(button)
+        NSLayoutConstraint.activate([
+            holder.widthAnchor.constraint(equalToConstant: 30),
+            holder.heightAnchor.constraint(equalToConstant: 30),
+            button.centerXAnchor.constraint(equalTo: holder.centerXAnchor),
+            button.centerYAnchor.constraint(equalTo: holder.centerYAnchor),
+        ])
+        return UIBarButtonItem(customView: holder)
     }
 
     private func makeBellButton(target: AnyObject, action: Selector) -> UIBarButtonItem {
@@ -121,17 +144,42 @@ extension UIViewController {
 
     @objc
     func toolbarOpenProfile() {
-        if OAuthClient.shared.isSignedIn {
-            showSignedInSheet()
-        } else {
+        guard OAuthClient.shared.isSignedIn else {
             showSignedOutSheet()
+            return
         }
+        Feedback.tap()
+        var host: UIViewController?
+        let sheet = AccountsSheet(
+            close: { host?.dismiss(animated: true) },
+            openSettings: { [weak self] in
+                host?.dismiss(animated: true) { self?.toolbarOpenSettings() }
+            },
+            openJapanese: { [weak self] in
+                host?.dismiss(animated: true) { self?.openJapaneseSettings() }
+            })
+        let controller = UIHostingController(rootView: sheet)
+        host = controller
+        controller.sheetPresentationController?.detents = [.medium(), .large()]
+        controller.sheetPresentationController?.prefersGrabberVisible = true
+        present(controller, animated: true)
+    }
+
+    func openJapaneseSettings() {
+        let view = NavigationStack { JPSettingsView() }
+            .environmentObject(WatchSession())
+            .environmentObject(WordStore.shared)
+            .environmentObject(Router())
+        let controller = UIHostingController(rootView: view)
+        controller.sheetPresentationController?.detents = [.large()]
+        present(controller, animated: true)
     }
 
     @objc
     func toolbarRefreshProfileButton() {
         for item in navigationItem.rightBarButtonItems ?? [] {
             (item.customView as? ProfileAvatarButton)?.refresh()
+            item.customView?.subviews.compactMap { $0 as? ProfileAvatarButton }.forEach { $0.refresh() }
         }
     }
 }
@@ -184,6 +232,8 @@ final class ProfileAvatarButton: UIButton {
         clipsToBounds = true
         contentMode = .scaleAspectFill
         imageView?.contentMode = .scaleAspectFill
+        contentHorizontalAlignment = .center
+        contentVerticalAlignment = .center
         setImage(defaultImage(), for: .normal)
         tintColor = ThemeManager.shared.isDark ? .white : .darkGray
         translatesAutoresizingMaskIntoConstraints = false
@@ -206,11 +256,32 @@ final class ProfileAvatarButton: UIButton {
     func refresh() {
         tintColor = ThemeManager.shared.isDark ? .white : .darkGray
         if let avatar = UserProfileStore.shared.avatarImage {
-            setImage(avatar, for: .normal)
+            setImage(circular(avatar), for: .normal)
         } else {
             setImage(defaultImage(), for: .normal)
         }
     }
+
+    /// The avatar cut into an exact circle of the button's size, filled without distortion, so the bar can
+    /// never stretch it into an oval whatever frame it gives the button.
+    private func circular(_ image: UIImage) -> UIImage {
+        let side = size
+        let format = UIGraphicsImageRendererFormat.default()
+        format.opaque = false
+        let out = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
+            let rect = CGRect(x: 0, y: 0, width: side, height: side)
+            UIBezierPath(ovalIn: rect).addClip()
+            let source = image.size
+            guard source.width > 0, source.height > 0 else { return }
+            let scale = max(side / source.width, side / source.height)
+            let w = source.width * scale
+            let h = source.height * scale
+            image.draw(in: CGRect(x: (side - w) / 2, y: (side - h) / 2, width: w, height: h))
+        }
+        return out.withRenderingMode(.alwaysOriginal)
+    }
+
+    override var intrinsicContentSize: CGSize { CGSize(width: size, height: size) }
 
     private func defaultImage() -> UIImage? {
         if let asset = UIImage(named: "icon_person_fill") {

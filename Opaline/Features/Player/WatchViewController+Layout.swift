@@ -43,7 +43,7 @@ extension WatchViewController {
     func setupNavigationBar() {
         // Bar styling (appearance, tint, margins) is owned by
         // RotatingNavigationController so every bar lays out identically.
-        navigationController?.setNavigationBarHidden(false, animated: false)
+        navigationController?.setNavigationBarHidden(true, animated: false)
         updateLeftBarButton()
     }
 

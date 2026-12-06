@@ -16,7 +16,10 @@ protocol LocalePreferences {
 /// language without a ContentKeywords table, silently degrading metadata
 /// parsing). Region stays independent.
 struct DefaultLocalePreferences: LocalePreferences {
-    var hl: String { AppLanguage.effective.rawValue }
+    var hl: String {
+        // Content in the study language by default: original titles instead of YouTube's auto translation.
+        (UserDefaults.standard.object(forKey: "jpOriginalContent") as? Bool ?? true) ? StudyLanguages.selected.id : AppLanguage.effective.rawValue
+    }
 
     /// `gl: "CN"` makes Innertube answer /search with a
     /// `backgroundPromoRenderer` ("Something went wrong") instead of

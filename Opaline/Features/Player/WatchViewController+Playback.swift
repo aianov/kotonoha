@@ -144,7 +144,17 @@ extension WatchViewController {
         on playerView: VideoPlayerView
     ) {
         sponsorBlock.attach(to: playerView)
+        study.attachOverlay(to: playerView)
+        playerView.installMinimizeButton { [weak self] in
+            guard let self else { return }
+            if self.videoPlayerView?.isFullscreen == true {
+                self.exitFullscreenIfNeeded()
+            } else {
+                self.closeTapped()
+            }
+        }
         playerView.onTimeUpdate = { [weak self] time in
+            self?.study.tick(time)
             if self?.pendingRecoverySeek == false {
                 self?.lastPlaybackPosition = time
             }

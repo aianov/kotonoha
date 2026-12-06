@@ -27,6 +27,17 @@ extension InnertubeClient {
                 )
             )
         }
+        if let renderer = firstRenderer(
+            in: json,
+            named: "videoPrimaryInfoRenderer"
+        ) {
+            let counts = (renderer["viewCount"] as? [String: Any])?["videoViewCountRenderer"] as? [String: Any]
+            return WatchMetadata(
+                title: simpleText(from: renderer["title"]),
+                viewCountText: simpleText(from: counts?["shortViewCount"]) ?? simpleText(from: counts?["viewCount"]),
+                publishedText: simpleText(from: renderer["relativeDateText"]) ?? simpleText(from: renderer["dateText"])
+            )
+        }
         return WatchMetadata(
             title: nil,
             viewCountText: nil,

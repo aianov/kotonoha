@@ -55,7 +55,7 @@
 /* Toast shown after a value is copied */
 "common.copied" = "Скопировано";
 "common.playlist" = "Плейлист";
-"library.title" = "Библиотека";
+"library.title" = "Вы";
 
 /* ===== Player: status ===== */
 

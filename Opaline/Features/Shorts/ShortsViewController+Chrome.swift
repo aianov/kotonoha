@@ -36,6 +36,7 @@ extension ShortsViewController {
         if #available(iOS 13.0, *) {
             tabBar.overrideUserInterfaceStyle = dark ? .dark : .unspecified
         }
+        (tabBarController as? MainTabBarController)?.syncYouTubeBar()
         guard dark else {
             NotificationCenter.default.post(
                 name: ThemeManager.didChangeNotification, object: nil

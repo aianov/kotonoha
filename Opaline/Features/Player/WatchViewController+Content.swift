@@ -30,6 +30,7 @@ extension WatchViewController {
             viewCount: initialVideo.viewCount,
             publishedAt: initialVideo.publishedAt
         )
+        fillMissingTitle(videoId: initialVideo.id)
         channelNameLabel.text = initialVideo.channelName
         channelMetaLabel.text = nil
         subscribeButton.isHidden =
@@ -118,6 +119,7 @@ extension WatchViewController {
             viewCount: page.video.viewCount,
             publishedAt: page.video.publishedAt
         )
+        fillMissingTitle(videoId: page.video.id)
         applyChannelInfo(from: page)
         applySubscriptionState(from: page)
         applyEngagementData(from: page)
@@ -406,6 +408,7 @@ extension WatchViewController {
         keepFullscreen: Bool = false
     ) {
         dismissAutoplayOverlay()
+        study.open(videoID: video.id, title: video.title)
         applyResumePolicy(for: video)
         pageLoadToken.cancel()
         pageLoadToken = CancellationToken()
@@ -484,3 +487,27 @@ extension WatchViewController: UITextViewDelegate {
         }
     }
 }
+
+// MARK: - Title fallback
+
+extension WatchViewController {
+    /// YouTube sometimes answers the watch request without the title block; fetch it another way
+    /// instead of leaving the row with only the "more" button.
+    func fillMissingTitle(videoId: String) {
+        let hasTitle = !(titleLabel.text ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+        let hasMeta = !(metaLabel.text ?? "").trimmingCharacters(in: .whitespaces).isEmpty
+        guard !hasTitle || !hasMeta else { return }
+        Task { @MainActor [weak self] in
+            guard let details = await JPInnerTube.details(videoId), let self else { return }
+            if (self.titleLabel.text ?? "").isEmpty {
+                self.titleLabel.text = details.title
+                self.title = details.title
+            }
+            if (self.metaLabel.text ?? "").isEmpty, let views = details.views {
+                self.metaLabel.text = views
+            }
+            self.view.setNeedsLayout()
+        }
+    }
+}
+

@@ -15,7 +15,17 @@ enum NavChevron {
         target: Any?,
         action: Selector
     ) -> UIBarButtonItem {
-        UIBarButtonItem(
+        if #available(iOS 26.0, *) {
+            // A plain image item gets the round glass button of the system, chevron in the middle.
+            let item = UIBarButtonItem(
+                image: UIImage(systemName: kind == .back ? "chevron.left" : "chevron.down"),
+                style: .plain,
+                target: target,
+                action: action
+            )
+            return item
+        }
+        return UIBarButtonItem(
             customView: NavChevronButton(kind: kind, target: target, action: action)
         )
     }

@@ -26,12 +26,13 @@ extension MainTabBarController {
         if let existing {
             tabs.removeAll { $0 === existing }
         } else {
-            tabs.insert(makeShortsTab(), at: min(2, tabs.count))
+            tabs.insert(makeShortsTab(), at: min(1, tabs.count))
         }
         viewControllers = tabs
         if let selected, let index = tabs.firstIndex(where: { $0 === selected }) {
             selectedIndex = index
         }
+        refreshYouTubeBarItems()
     }
 
     func makeShortsTab() -> UIViewController {
